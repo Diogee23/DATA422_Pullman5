@@ -36,7 +36,7 @@ clusters = sorted(rent_crime['Cluster'].unique())
 # Application UI
 app_ui = ui.page_fluid(
 
-    ui.h2("Crime and Rent Explorer"),
+    ui.h2("Crime and Rent Changes in Seattle"),
 
     ui.p("Exploring the relationship between crime and rent changes across community areas."),
 
@@ -47,7 +47,7 @@ app_ui = ui.page_fluid(
 
             ui.h3("Project Overview"),
 
-            ui.p("This project examines the relationship between crime rates and changes in rent in Seattle areas over time."),
+            ui.p("This project examines the relationship between crime rates and changes in rent in Seattle areas during 2008-2025."),
 
             ui.h4("Research Questions"),
 
@@ -69,13 +69,15 @@ app_ui = ui.page_fluid(
         # TAB 3: DATA EXPLORER
         ui.nav_panel("Tabulations",
             
-            ui.h3("Crime and Rent Data Explorer"),
+            ui.h3("Data Explorer"),
             
             ui.p("Explore a sample of the crime and rent observations used in our analysis."),
             
             ui.input_select("table_year", "Select Year:", choices=["All"] + [str(y) for y in years]), 
             
-            ui.input_select("table_cluster","Select Cluster:",choices=["All"] + [str(c) for c in clusters]),ui.input_select("rows","Number of Rows:",choices=["10", "25", "50", "100"],selected="25"),
+            ui.input_select("table_cluster","Select Cluster:",choices=["All"] + [str(c) for c in clusters]),
+            
+            ui.input_select("rows","Number of Rows:",choices=["10", "25", "50", "100", "500"],selected="25"),
             
             ui.output_data_frame("data_table"),
         ),
