@@ -22,12 +22,28 @@ rent_crime = df.dropna(subset=features + ['Year', 'Community Reporting Area ID']
 rent_crime = rent_crime.dropna(subset=features)
 years = sorted(rent_crime['Year'].unique())
 
-# Create K-means clusters if they are not already in the dataset
+# Create K-means clusters if they are not already in the dataset 
 if 'Cluster' not in rent_crime.columns:
+
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(rent_crime[features])
-    kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
-    rent_crime['Cluster'] = kmeans.fit_predict(X_scaled)
+    kmeans = KMeans(n_clusters=3, random_state=123, n_init=10)
+
+    global_clusters = kmeans.fit_predict(X_scaled)
+    rent_crime['Cluster'] = global_clusters
+
+    # Calculate average crime score for each cluster
+    crime_score = (rent_crime.groupby('Cluster')[['ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME']].mean().mean(axis=1) )
+
+    # Order clusters from lowest to highest crime
+    cluster_order = crime_score.sort_values().index.tolist()
+
+    # Map original labels to consistent labels
+    cluster_mapping = {old_label: new_label
+        for new_label, old_label in enumerate(cluster_order)}
+
+    rent_crime['Cluster'] = rent_crime['Cluster'].map(cluster_mapping)
+
 
 # Create choices for dropdown widgets
 years = sorted(rent_crime['Year'].unique())
@@ -51,9 +67,9 @@ app_ui = ui.page_fluid(
 
             ui.h4("Research Questions"),
 
-            ui.p("1.Are areas with more crime associated with higher or lower apartment rent, and does this differ by type of crime?"),
+            ui.p("1. Are areas with more crime associated with higher or lower apartment rent, and does this differ by type of crime?"),
             ui.p("2. Has the relationship between crime and rent changed over time?"),
-            ui.p("3. when crime changes within the same area, does rent change with it, or is the link only a difference between places? "),
+            ui.p("3. When crime changes within the same area, does rent change with it, or is the link only a difference between places? "),
 
             ui.h4("Project Variables"),
 
