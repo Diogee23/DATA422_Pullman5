@@ -8,7 +8,30 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 
 # Load dataset
-rent_crime = pd.read_csv("rent_crime_joined.csv")
+df = pd.read_csv("rent_crime_joined.csv")
+
+
+# Convert variables to numeric
+df['Year'] = pd.to_numeric(df['Year'], errors='coerce')
+
+features = ['Year over Year Change in Rent per Square Foot', 'ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME']
+
+# Remove observations with missing values
+rent_crime = df.dropna(subset=features + ['Year', 'Community Reporting Area ID']).copy()
+
+rent_crime = rent_crime.dropna(subset=features)
+years = sorted(rent_crime['Year'].unique())
+
+# Create K-means clusters if they are not already in the dataset
+if 'Cluster' not in rent_crime.columns:
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(rent_crime[features])
+    kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+    rent_crime['Cluster'] = kmeans.fit_predict(X_scaled)
+
+# Create choices for dropdown widgets
+years = sorted(rent_crime['Year'].unique())
+clusters = sorted(rent_crime['Cluster'].unique())
 
 # Application UI
 app_ui = ui.page_fluid(
@@ -45,8 +68,16 @@ app_ui = ui.page_fluid(
 
         # TAB 3: DATA EXPLORER
         ui.nav_panel("Tabulations",
-
-            ui.h3("Explore the Rent and Crime Dataset"),
+            
+            ui.h3("Crime and Rent Data Explorer"),
+            
+            ui.p("Explore a sample of the crime and rent observations used in our analysis."),
+            
+            ui.input_select("table_year", "Select Year:", choices=["All"] + [str(y) for y in years]), 
+            
+            ui.input_select("table_cluster","Select Cluster:",choices=["All"] + [str(c) for c in clusters]),ui.input_select("rows","Number of Rows:",choices=["10", "25", "50", "100"],selected="25"),
+            
+            ui.output_data_frame("data_table"),
         ),
 
         # TAB 4: Models
@@ -57,7 +88,28 @@ app_ui = ui.page_fluid(
     )
 )
 
+def server(input, output, session):
 
+    @output
+    @render.data_frame
+    def data_table():
 
-# Create Shiny application
-app = App(app_ui, server=None)
+        df = rent_crime.copy()
+
+        # Filter by year
+        if input.table_year() != "All":
+            df = df[df['Year'] == float(input.table_year())]
+
+        # Filter by cluster
+        if input.table_cluster() != "All":
+            df = df[df['Cluster'] == int(input.table_cluster())]
+
+        # Select columns
+        df = df[['Year', 'Community Reporting Area ID', 'Year over Year Change in Rent per Square Foot', 'ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME', 'Cluster']]
+
+        # Limit number of rows
+        df = df.head(int(input.rows()))
+
+        return render.DataGrid(df, filters=True)
+
+app = App(app_ui, server)
