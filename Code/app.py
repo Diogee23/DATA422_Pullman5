@@ -97,10 +97,12 @@ def server(input, output, session):
         data_copy = rent_crime.copy()
 
         # Filter by year
-        data_copy = data_copy[data_copy['Year'] == float(input.table_year())]
+        if input.table_year() != "All":
+            data_copy = data_copy[data_copy['Year'] == float(input.table_year())]
 
         # Filter by cluster
-        data_copy = data_copy[data_copy['Cluster'] == int(input.table_cluster())]
+        if input.table_cluster() != "All":
+            data_copy = data_copy[data_copy['Cluster'] == int(input.table_cluster())]
 
         # Select columns
         data_copy = data_copy[['Year', 'Community Reporting Area ID', 'Year over Year Change in Rent per Square Foot', 'ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME', 'Cluster']]
