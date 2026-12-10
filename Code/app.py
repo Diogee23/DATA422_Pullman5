@@ -94,22 +94,22 @@ def server(input, output, session):
     @render.data_frame
     def data_table():
 
-        df = rent_crime.copy()
+        data_copy = rent_crime.copy()
 
         # Filter by year
         if input.table_year() != "All":
-            df = df[df['Year'] == float(input.table_year())]
+            data_copy = data_copy[data_copy['Year'] == float(input.table_year())]
 
         # Filter by cluster
         if input.table_cluster() != "All":
-            df = df[df['Cluster'] == int(input.table_cluster())]
+            data_copy = data_copy[data_copy['Cluster'] == int(input.table_cluster())]
 
         # Select columns
-        df = df[['Year', 'Community Reporting Area ID', 'Year over Year Change in Rent per Square Foot', 'ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME', 'Cluster']]
+        data_copy = data_copy[['Year', 'Community Reporting Area ID', 'Year over Year Change in Rent per Square Foot', 'ALL OTHER', 'PROPERTY CRIME', 'VIOLENT CRIME', 'Cluster']]
 
         # Limit number of rows
-        df = df.head(int(input.rows()))
+        data_copy = data_copy.head(int(input.rows()))
 
-        return render.DataGrid(df, filters=True)
+        return render.DataGrid(data_copy, filters=True)
 
 app = App(app_ui, server)
