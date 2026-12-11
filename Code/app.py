@@ -64,6 +64,7 @@ app_ui = ui.page_fluid(
             ui.h3("Project Overview"),
 
             ui.p("This project examines the relationship between crime rates and changes in rent in Seattle areas during 2008-2025."),
+            ui.p("We used K-Means Clustering, Multiple Linear Regression, and PCA to analyze the data and identify patterns in the relationship between crime and rent changes."),
 
             ui.h4("Research Questions"),
 
@@ -71,9 +72,9 @@ app_ui = ui.page_fluid(
             ui.p("2. Has the relationship between crime and rent changed over time?"),
             ui.p("3. When crime changes within the same area, does rent change with it, or is the link only a difference between places? "),
 
-            ui.h4("Project Variables"),
+            ui.h4("Project Variables:"),
 
-            ui.p("...")
+            ui.p("Area ID, Year, ALL OTHER, PROPERTY CRIME, VIOLENT CRIME, Year over Year Change in Rent per Square Foot")
         ),
 
         # TAB 2: VISUALIZATIONS
@@ -101,7 +102,7 @@ app_ui = ui.page_fluid(
         # TAB 4: Models
         ui.nav_panel("Models",
 
-            ui.h3("K-means Clustering Results"),
+            ui.h3("___ Model Results"),
         )
     )
 )
@@ -110,6 +111,8 @@ def server(input, output, session):
 
     @output
     @render.data_frame
+    
+    # TAB 3: Tabulations
     def data_table():
 
         data_copy = rent_crime.copy()
