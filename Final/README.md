@@ -19,9 +19,10 @@ The app lives in the `Final/` folder.
 2. (Recommended) Create and activate a virtual environment:
    ```
    python -m venv venv
-   source venv/bin/activate        # Mac/Linux
-   venv\Scripts\activate           # Windows
    ```
+   Then activate it:
+   - Windows: `venv\Scripts\activate`
+   - Mac/Linux: `source venv/bin/activate`
 3. Install the required packages:
    ```
    pip install -r requirements.txt
