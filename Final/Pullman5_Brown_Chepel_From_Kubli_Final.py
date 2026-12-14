@@ -106,8 +106,46 @@ app_ui = ui.page_fluid(
 
         # TAB 2: VISUALIZATIONS
         ui.nav_panel("Visualizations",
-                     
-            ui.h3("Visualize the Rent and Crime Dataset")
+
+            ui.h3("Visualize the Rent and Crime Dataset"),
+
+            ui.p("Use the controls on the left to explore how rent and crime differ across clusters and years. "
+                 "Cluster 0 has the lowest crime and Cluster 2 has the highest."),
+
+            ui.layout_sidebar(
+                ui.sidebar(
+                    ui.input_radio_buttons(
+                        "viz_rent", "Rent measure:",
+                        choices={"Tract Median Apartment Contract Rent per Unit": "Rent per unit ($)",
+                                 "Tract Median Apartment Contract Rent per Square Foot": "Rent per sq ft ($)"},
+                        selected="Tract Median Apartment Contract Rent per Unit"),
+                    ui.input_select(
+                        "viz_crime", "Crime type:",
+                        choices={"VIOLENT CRIME": "Violent crime",
+                                 "PROPERTY CRIME": "Property crime",
+                                 "ALL OTHER": "All other crime"},
+                        selected="VIOLENT CRIME"),
+                    ui.input_slider(
+                        "viz_year", "Year (scatter plot):",
+                        min=int(min(years)), max=int(max(years)),
+                        value=int(max(years)), step=1, sep=""),
+                    ui.input_checkbox_group(
+                        "viz_clusters", "Clusters to show:",
+                        choices={str(c): f"Cluster {c}" for c in clusters},
+                        selected=[str(c) for c in clusters]),
+                    ui.input_checkbox("viz_log", "Log scale for crime counts", value=True),
+                    width=300
+                ),
+
+                ui.layout_columns(
+                    ui.card(ui.card_header("1. Median rent over time by cluster"), ui.output_plot("rent_trend_plot")),
+                    ui.card(ui.card_header("2. Crime vs. rent for one year"), ui.output_plot("crime_rent_scatter")),
+                ),
+                ui.layout_columns(
+                    ui.card(ui.card_header("3. Reported crime over time"), ui.output_plot("crime_trend_plot")),
+                    ui.card(ui.card_header("4. Average crime by cluster"), ui.output_plot("cluster_profile_plot")),
+                ),
+            ),
         ),
 
         # TAB 3: DATA EXPLORER
@@ -177,6 +215,105 @@ app_ui = ui.page_fluid(
 )
 
 def server(input, output, session):
+# TAB 2: Visualizations
+    CLUSTER_COLORS = {0: '#1b9e77', 1: '#d95f02', 2: '#7570b3'}
+    CRIME_LABELS = {'VIOLENT CRIME': 'Violent crime',
+                    'PROPERTY CRIME': 'Property crime',
+                    'ALL OTHER': 'All other crime'}
+    RENT_LABELS = {'Tract Median Apartment Contract Rent per Unit': 'Median rent per unit ($)',
+                   'Tract Median Apartment Contract Rent per Square Foot': 'Median rent per sq ft ($)'}
+
+    @reactive.calc
+    def viz_data():
+        selected = [int(c) for c in input.viz_clusters()]
+        req(len(selected) > 0)  # need at least one cluster checked
+        return rent_crime[rent_crime['Cluster'].isin(selected)]
+
+    # Graphic 1: rent over time, one line per cluster
+    @output
+    @render.plot(height=380)
+    def rent_trend_plot():
+        data = viz_data()
+        rent_col = input.viz_rent()
+        trend = data.groupby(['Year', 'Cluster'])[rent_col].median().reset_index()
+        fig, ax = plt.subplots(dpi=96)
+        for c, grp in trend.groupby('Cluster'):
+            ax.plot(grp['Year'], grp[rent_col], marker='o', markersize=3,
+                    color=CLUSTER_COLORS.get(c), label=f'Cluster {c}')
+        ax.set_xlabel('Year', fontsize=9)
+        ax.set_ylabel(RENT_LABELS[rent_col], fontsize=9)
+        ax.set_title('Median Rent Over Time', fontsize=11)
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        return fig
+
+    # Graphic 2: crime vs. rent scatter for the selected year
+    @output
+    @render.plot(height=380)
+    def crime_rent_scatter():
+        data = viz_data()
+        data = data[data['Year'] == input.viz_year()]
+        req(len(data) > 0)
+        crime_col, rent_col = input.viz_crime(), input.viz_rent()
+        fig, ax = plt.subplots(dpi=96)
+        for c, grp in data.groupby('Cluster'):
+            ax.scatter(grp[crime_col], grp[rent_col], alpha=0.6, s=18,
+                       color=CLUSTER_COLORS.get(c), label=f'Cluster {c}')
+        if input.viz_log():
+            ax.set_xscale('symlog', linthresh=1)  # symlog handles tracts with 0 crimes
+        r = data[crime_col].corr(data[rent_col])
+        ax.set_xlabel(f'{CRIME_LABELS[crime_col]} (count)', fontsize=9)
+        ax.set_ylabel(RENT_LABELS[rent_col], fontsize=9)
+        ax.set_title(f'Year {input.viz_year()}  (correlation r = {r:.2f})', fontsize=11)
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        return fig
+
+    # Graphic 3: total reported crime per year, by crime type
+    @output
+    @render.plot(height=380)
+    def crime_trend_plot():
+        data = viz_data()
+        totals = data.groupby('Year')[list(CRIME_LABELS)].sum()
+        fig, ax = plt.subplots(dpi=96)
+        for col, label in CRIME_LABELS.items():
+            chosen = (col == input.viz_crime())
+            ax.plot(totals.index, totals[col], marker='o', markersize=3, label=label,
+                    linewidth=2.5 if chosen else 1.2, alpha=1 if chosen else 0.6)
+        if input.viz_log():
+            ax.set_yscale('log')
+            ax.yaxis.set_minor_formatter(plt.NullFormatter())  # keep axis labels readable
+        ax.set_xlabel('Year', fontsize=9)
+        ax.set_ylabel('Reported crimes (selected clusters)', fontsize=9)
+        ax.set_title('Reported Crime by Type', fontsize=11)
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        return fig
+
+    # Graphic 4: average crime per tract-year in each cluster
+    @output
+    @render.plot(height=380)
+    def cluster_profile_plot():
+        data = viz_data()
+        means = data.groupby('Cluster')[list(CRIME_LABELS)].mean()
+        fig, ax = plt.subplots(dpi=96)
+        xpos = np.arange(len(means))
+        width = 0.25
+        for i, (col, label) in enumerate(CRIME_LABELS.items()):
+            ax.bar(xpos + (i - 1) * width, means[col], width, label=label)
+        if input.viz_log():
+            ax.set_yscale('log')
+        ax.set_xticks(xpos)
+        ax.set_xticklabels([f'Cluster {c}' for c in means.index], fontsize=9)
+        ax.set_ylabel('Average crimes per tract per year', fontsize=9)
+        ax.set_title('Crime Profile of Each Cluster', fontsize=11)
+        ax.legend(fontsize=8)
+        ax.grid(axis='y', alpha=0.3)
+        fig.tight_layout()
+        return fig    
 
     @output
     @render.data_frame
